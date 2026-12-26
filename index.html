@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Change Wallet - Shop</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px system-ui,sans-serif;background:#eef6f6;color:#10333a}
+header{background:#0b7a80;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:480px;margin:auto;padding:12px}
+section{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px}
+h2{margin:0 0 8px;font-size:18px}
+label{display:block;margin-top:10px;font-size:14px}
+input,select,button{width:100%;font:inherit;padding:12px;margin-top:6px;border-radius:8px;border:1px solid #b7d0d2;background:#fff;color:inherit}
+input[type=checkbox]{width:auto;margin-right:8px}
+button{background:#0b7a80;color:#fff;border:0;font-weight:600}
+button.alt{background:#e88a1a}
+button.plain{background:#dcebec;color:#10333a}
+header button{width:auto;margin:0;padding:8px 12px}
+.big{font-size:32px;font-weight:700;margin:4px 0}
+#msg{position:sticky;top:0;padding:12px 16px;background:#10333a;color:#fff;display:none}
+.hide{display:none}
+</style></head><body>
+<header><b id="title">Change Wallet</b><button id="out" class="plain hide">Sign out</button></header>
+<div id="msg" role="status"></div>
+<main id="app"></main>
+<script>
+const app = document.getElementById('app'), msg = document.getElementById('msg');
+const get = k => { try { return localStorage.getItem(k) } catch { return mem[k] } };
+const put = (k, v) => { mem[k] = v; try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} };
+const mem = {};
+let session = null, busy = false;
+
+const say = t => { msg.textContent = t; msg.style.display = t ? 'block' : 'none' };
+const money = c => 'A$' + (c / 100).toFixed(2);
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids); return e;
+};
+const field = (text, props = {}) => {
+  const i = el('input', props);
+  return [el('label', {}, text, i), i];
+};
+const pinField = text => field(text, { type: 'password', inputMode: 'numeric', autocomplete: 'off' });
+const button = (text, fn, cls = '') => el('button', { textContent: text, className: cls, onclick: async () => {
+  if (busy) return;
+  busy = true; say('');
+  try { await fn() } catch (e) { say(e.message) }
+  busy = false;
+}});
+const show = (...nodes) => { app.replaceChildren(...nodes); document.getElementById('out').className = session ? 'plain' : 'hide' };
+const card = (title, ...kids) => el('section', {}, el('h2', { textContent: title }), ...kids);
+
+async function rpc(name, args) {
+  let r;
+  try {
+    r = await fetch(get('cw_url') + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { apikey: get('cw_key'), 'Content-Type': 'application/json' },
+      body: JSON.stringify(args)
+    });
+  } catch { throw new Error('No connection. Check the internet.') }
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(data?.message || 'Something went wrong');
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+function setup() {
+  const [a, url] = field('Project URL', { placeholder: 'https://xxxx.supabase.co', value: get('cw_url') || '' });
+  const [b, key] = field('Publishable (or anon) key');
+  show(card('Connect (first time only)', a, b, button('Save', () => {
+    const k = key.value.trim();
+    let role = '';
+    try { role = JSON.parse(atob(k.split('.')[1])).role } catch {}
+    if (k.startsWith('sb_secret_') || role === 'service_role') throw new Error('That is a SECRET key. Never use it here.');
+    const u = url.value.trim().replace(/\/(rest\/v1)?\/?$/, '');
+    if (!u.startsWith('https://') || !k) throw new Error('Enter both items');
+    put('cw_url', u); put('cw_key', k); activate();
+  })));
+}
+
+function activate() {
+  const [a, key] = field('Shop key', { placeholder: 'XXXX-XXXX-XXXX', autocomplete: 'off' });
+  show(card('Activate this device', a, button('Activate', async () => {
+    const r = await rpc('api_activate', { p_key: key.value });
+    put('cw_device', r.device); put('cw_shop', r.shop); await login();
+  }), button('Change connection', setup, 'plain')));
+}
+
+async function login() {
+  session = null;
+  document.getElementById('title').textContent = get('cw_shop') || 'Change Wallet';
+  show(card('Loading…', button('Try again', login), button('Use another shop key', activate, 'plain')));
+  const staff = await rpc('api_staff', { p_device: get('cw_device') });
+  const who = el('select', {}, ...staff.map(s => el('option', { value: s.id, textContent: s.name })));
+  const [b, pin] = pinField('Your PIN');
+  show(card('Staff sign in', el('label', {}, 'Name', who), b, button('Sign in', async () => {
+    const r = await rpc('api_login', { p_device: get('cw_device'), p_staff: who.value, p_pin: pin.value });
+    session = r.session; home();
+  }), button('Use another shop key', activate, 'plain')));
+}
+
+function home() {
+  const [a, q] = field('Name or User ID');
+  const list = el('div');
+  show(card('Find customer', a, button('Search', async () => {
+    const found = await rpc('api_find', { p_session: session, p_query: q.value });
+    list.replaceChildren(...found.map(c => button(`${c.name} · ${c.user_id} · ${money(c.cents)}`, () => customer(c), 'plain')));
+    if (!found.length) say('No customer found');
+  }), list), button('+ New customer', newCustomer, 'alt'));
+}
+
+function newCustomer() {
+  const [a, name] = field('Full name');
+  const [b, email] = field('Email (optional)', { type: 'email' });
+  const box = el('input', { type: 'checkbox' });
+  const [c, last4] = field('Last 4 digits of ID (with permission)', { maxLength: 4 });
+  show(card('New customer', a, b, el('label', {}, box, 'National ID checked'), c,
+    button('Register', async () => {
+      const r = await rpc('api_new_customer', { p_session: session, p_name: name.value,
+        p_email: email.value, p_id_checked: box.checked, p_id_last4: last4.value.trim() });
+      say('Registered: ' + r.user_id);
+      customer({ user_id: r.user_id, name: name.value.trim(), has_pin: false, cents: 0 });
+    }), button('Back', home, 'plain')));
+}
+
+// Amount typed in dollars, kept as whole cents
+function cents(input) {
+  const v = input.value.trim().replace(',', '.');
+  if (!/^(\d{1,5}(\.\d{0,2})?|\.\d{1,2})$/.test(v) || !(+v > 0)) throw new Error('Enter an amount like 0.50');
+  return Math.round(v * 100);
+}
+
+function customer(c) {
+  const nodes = [card(c.name, el('div', { textContent: c.user_id }), el('div', { className: 'big', textContent: money(c.cents) }))];
+  if (!c.has_pin) {
+    const [a, p1] = pinField('New PIN (6 or more digits)');
+    const [b, p2] = pinField('Repeat PIN');
+    nodes.push(card('Customer creates a PIN', a, b, button('Save PIN', async () => {
+      if (p1.value !== p2.value) throw new Error('PINs do not match');
+      await rpc('api_set_pin', { p_session: session, p_user_id: c.user_id, p_pin: p1.value });
+      c.has_pin = true; customer(c); say('PIN saved');
+    })));
+  }
+  const [a, add] = field('Change to add (A$)', { inputMode: 'decimal' });
+  let ref = null, refCents = null;
+  nodes.push(card('Add change', a, button('Add', async () => {
+    const n = cents(add);
+    // Same reference on retry, so a lost reply cannot save it twice
+    if (n !== refCents) { ref = crypto.randomUUID(); refCents = n }
+    c.cents = await rpc('api_add', { p_session: session, p_user_id: c.user_id, p_cents: n, p_reference: ref });
+    customer(c); say('Added ' + money(n));
+  })));
+  const [b, out] = field('Amount (A$)', { inputMode: 'decimal' });
+  const ask = type => async () => {
+    const n = cents(out);
+    const id = await rpc('api_request', { p_session: session, p_user_id: c.user_id, p_type: type, p_cents: n });
+    approve(c, id, type, n);
+  };
+  nodes.push(card('Use change', b, button('Spend on goods', ask('SPEND'), 'alt'), button('Withdraw cash', ask('CASHOUT'), 'alt')));
+  nodes.push(button('Back', home, 'plain'));
+  show(...nodes);
+}
+
+function approve(c, id, type, n) {
+  const [a, pin] = pinField('Customer PIN');
+  const send = value => rpc('api_answer', { p_session: session, p_approval: id, p_pin: value });
+  show(card('Customer: check and approve',
+    el('div', { textContent: `${get('cw_shop')}: ${type === 'SPEND' ? 'spend' : 'cash withdrawal'} by ${c.name}` }),
+    el('div', { className: 'big', textContent: money(n) }), a,
+    button('Approve', async () => {
+      const r = await send(pin.value); pin.value = '';
+      if (r === 'APPROVED') { c.cents -= n; customer(c); say('Approved ' + money(n)); return }
+      if (r === 'WRONG_PIN') throw new Error('Wrong PIN. Try again.');
+      customer(c);
+      say({ LOCKED: 'Account locked after 5 wrong tries', EXPIRED: 'Request expired',
+            NOT_ENOUGH: 'Not enough balance', NO_PIN: 'Create a PIN first' }[r] || 'Not completed');
+    }),
+    button('Decline', async () => { await send(null); customer(c); say('Declined. Nothing deducted.') }, 'plain')));
+}
+
+document.getElementById('out').onclick = () => { say(''); login().catch(e => say(e.message)) };
+if (!get('cw_url') || !get('cw_key')) setup();
+else if (!get('cw_device')) activate();
+else login().catch(e => say(e.message));
+</script></body></html>
