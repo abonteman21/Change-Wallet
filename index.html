@@ -18,6 +18,8 @@ button.plain{background:#dcebec;color:#10333a}
 header button{width:auto;margin:0;padding:8px 12px}
 .big{font-size:32px;font-weight:700;margin:4px 0}
 #msg{position:sticky;top:0;padding:12px 16px;background:#10333a;color:#fff;display:none}
+.row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.item{border-bottom:1px solid #dcebec;padding:6px 0}
 .hide{display:none}
 </style></head><body>
 <header><b id="title">Change Wallet</b><button id="out" class="plain hide">Sign out</button></header>
@@ -100,14 +102,68 @@ async function login() {
   }), button('Use another shop key', activate, 'plain')));
 }
 
+const pick = c => button(`${c.name} · ${c.user_id} · ${money(c.cents)}`, () => customer(c), 'plain');
+const row = (label, value) => el('div', { className: 'row' }, el('span', { textContent: label }), el('b', { textContent: value }));
+
 function home() {
   const [a, q] = field('Name or User ID');
   const list = el('div');
-  show(card('Find customer', a, button('Search', async () => {
+  const today = card('Today', el('div', { textContent: 'Loading…' }));
+  const allHistory = button('Shop history', () => history(null), 'plain');
+  allHistory.classList.add('hide');
+  show(today, card('Find customer', a, button('Search', async () => {
     const found = await rpc('api_find', { p_session: session, p_query: q.value });
-    list.replaceChildren(...found.map(c => button(`${c.name} · ${c.user_id} · ${money(c.cents)}`, () => customer(c), 'plain')));
+    list.replaceChildren(...found.map(pick));
     if (!found.length) say('No customer found');
-  }), list), button('+ New customer', newCustomer, 'alt'));
+  }), list), button('+ New customer', newCustomer, 'alt'),
+  button('All customers', customers, 'plain'), allHistory, button('Change my PIN', changePin, 'plain'));
+  summary(today, allHistory);
+}
+
+async function summary(box, allHistory) {
+  const title = el('h2', { textContent: 'Today' });
+  try {
+    const d = await rpc('api_dashboard', { p_session: session });
+    const rows = [];
+    if (d.role === 'owner') {
+      allHistory.classList.remove('hide');
+      rows.push(row('Change added', money(d.added)), row('Spent on goods', money(d.spent)),
+        row('Cash withdrawn', money(d.withdrawn)), row('Total change you owe', money(d.owed)),
+        row('Customers', d.customers));
+    }
+    rows.push(row('Subscription days left', d.days_left));
+    box.replaceChildren(title, ...rows);
+  } catch (e) {
+    box.replaceChildren(title, el('div', { textContent: e.message }));
+  }
+}
+
+async function customers() {
+  const all = await rpc('api_customers', { p_session: session });
+  show(card('All customers', ...(all.length ? all.map(pick) : [el('div', { textContent: 'No customers yet' })])),
+    button('Back', home, 'plain'));
+}
+
+async function history(c) {
+  const items = await rpc('api_history', { p_session: session, p_user_id: c ? c.user_id : null });
+  const names = { ADD: 'Added', SPEND: 'Spent', CASHOUT: 'Withdrawn', CORRECTION: 'Correction', EXPIRE: 'Expired' };
+  const lines = items.map(t => el('div', { className: 'item' },
+    row(names[t.type] || t.type, (t.cents > 0 ? '+' : '−') + money(Math.abs(t.cents))),
+    el('small', { textContent: `${t.at} · ${c ? '' : t.name + ' · '}by ${t.staff}` })));
+  show(card(c ? 'History: ' + c.name : 'Shop history (latest 50)',
+    ...(lines.length ? lines : [el('div', { textContent: 'No transactions yet' })])),
+    button('Back', () => c ? customer(c) : home(), 'plain'));
+}
+
+function changePin() {
+  const [a, old] = pinField('Current PIN');
+  const [b, p1] = pinField('New PIN (6 or more digits)');
+  const [c, p2] = pinField('Repeat new PIN');
+  show(card('Change my PIN', a, b, c, button('Save new PIN', async () => {
+    if (p1.value !== p2.value) throw new Error('New PINs do not match');
+    await rpc('api_change_pin', { p_session: session, p_old: old.value, p_new: p1.value });
+    home(); say('PIN changed');
+  }), button('Back', home, 'plain')));
 }
 
 function newCustomer() {
@@ -158,7 +214,7 @@ function customer(c) {
     approve(c, id, type, n);
   };
   nodes.push(card('Use change', b, button('Spend on goods', ask('SPEND'), 'alt'), button('Withdraw cash', ask('CASHOUT'), 'alt')));
-  nodes.push(button('Back', home, 'plain'));
+  nodes.push(button('History', () => history(c), 'plain'), button('Back', home, 'plain'));
   show(...nodes);
 }
 
