@@ -42,6 +42,7 @@ body.in{padding-bottom:76px}
 .stat{background:#fff;border-radius:14px;padding:14px}
 .stat span{display:block;font-size:13px;color:#4a6468}
 .stat b{font-size:22px}
+.complaints{order:3;margin-bottom:12px}
 .find{order:1}.tiles{order:2}.stats{order:3}.table{order:4}.recent{order:5}
 .table{display:none}
 
@@ -65,7 +66,7 @@ body.in{padding-bottom:76px}
   #nav button.on{background:#fff;color:#0b4f54}
   main{max-width:1100px;padding:28px}
   header{padding:14px 28px}
-  .stats{order:1}.find{order:2}.tiles{order:3}.table{order:4}.recent{order:5}
+  .stats{order:1}.complaints{order:1}.find{order:2}.tiles{order:3}.table{order:4}.recent{order:5}
   .table{display:block}
   .tiles button,.tiles button.tall{min-height:52px;font-size:16px}
 }
@@ -83,7 +84,7 @@ const app = document.getElementById('app'), msg = document.getElementById('msg')
 const get = k => { try { return localStorage.getItem(k) } catch { return mem[k] } };
 const put = (k, v) => { mem[k] = v; try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} };
 const mem = {};
-let session = null, busy = false, role = null, intent = null;
+let session = null, busy = false, role = null, intent = null, canFix = false;
 
 const say = t => { msg.textContent = t; msg.style.display = t ? 'block' : 'none' };
 const money = c => 'A$' + (c / 100).toFixed(2);
@@ -211,15 +212,19 @@ function home() {
 
 const stat = (label, value) => el('div', { className: 'stat' }, el('span', { textContent: label }), el('b', { textContent: value }));
 const names = { ADD: 'Added', SPEND: 'Spent', CASHOUT: 'Withdrawn', CORRECTION: 'Correction', EXPIRE: 'Expired' };
-const entry = (t, withName) => el('div', { className: 'item' },
+const entry = (t, withName, back) => el('div', { className: 'item' },
   row(withName ? t.name : names[t.type] || t.type, (t.cents > 0 ? '+' : '−') + money(Math.abs(t.cents))),
-  el('small', { textContent: `${withName ? (names[t.type] || t.type) + ' · ' : ''}${t.note ? t.note + ' · ' : ''}${t.at} · by ${t.staff}` }));
+  el('small', { textContent: `${withName ? (names[t.type] || t.type) + ' · ' : ''}${t.note ? t.note + ' · ' : ''}${t.at} · by ${t.staff}` }),
+  ...(canFix && back && ['ADD', 'SPEND', 'CASHOUT'].includes(t.type) ? [button('Correct this entry', () => correct(t, back), 'plain')] : []));
 
 async function fill(stats, table, recent) {
   try {
     const d = await rpc('api_dashboard', { p_session: session });
     if (!stats.isConnected) return;
     role = d.role; menu('Home');
+    const me = await rpc('api_me', { p_session: session });
+    canFix = me.can_fix;
+    if (canFix && stats.isConnected) stats.after(button(`Complaints (${me.open} open)`, complaints, me.open ? 'alt complaints' : 'plain complaints'));
     const boxes = [];
     if (role === 'owner') boxes.push(stat('Total change you owe', money(d.owed)), stat('Added today', money(d.added)),
       stat('Spent today', money(d.spent)), stat('Withdrawn today', money(d.withdrawn)), stat('Customers', d.customers));
@@ -252,7 +257,8 @@ async function customers() {
 
 async function history(c) {
   const items = await rpc('api_history', { p_session: session, p_user_id: c ? c.user_id : null });
-  const lines = items.map(t => entry(t, !c));
+  canFix = (await rpc('api_me', { p_session: session })).can_fix;
+  const lines = items.map(t => entry(t, !c, () => history(c)));
   show(card(c ? 'History: ' + c.name : 'Shop history (latest 50)',
     ...(lines.length ? lines : [el('div', { textContent: 'No transactions yet' })])),
     button('Back', () => c ? customer(c) : home(), 'plain'));
@@ -279,10 +285,44 @@ async function staffPage() {
       await rpc('api_staff_active', { p_session: session, p_staff: m.id, p_active: !m.active });
       await staffPage();
     }, 'plain'));
+    head.append(button(m.can_fix ? 'Stop corrections and complaints' : 'Allow corrections and complaints', async () => {
+      await rpc('api_staff_fix', { p_session: session, p_staff: m.id, p_allow: !m.can_fix });
+      await staffPage(); say('Saved');
+    }, 'plain'));
     return head;
   });
   show(el('div', { className: 'pair' }, card('Staff accounts', ...rows), add));
   menu('Staff');
+}
+
+function correct(t, back) {
+  const [a, amount] = field('Correct amount (A$). Enter 0 to cancel the entry', { inputMode: 'decimal' });
+  const [b, reason] = field('Reason (the customer will see this)', { maxLength: 120, autocomplete: 'off' });
+  narrow(card('Correct an entry', el('p', { textContent: `${names[t.type]} ${money(Math.abs(t.cents))} · ${t.note || 'no reference'} · ${t.at}` }),
+    el('p', { textContent: 'The original stays in the history. A correction is added beside it.' }), a, b,
+    button('Save correction', async () => {
+      const v = amount.value.trim().replace(',', '.');
+      if (!/^(\d{1,5}(\.\d{0,2})?|\.\d{1,2})$/.test(v)) throw new Error('Enter an amount like 0.50 or 0');
+      await rpc('api_correct', { p_session: session, p_id: t.id, p_cents: Math.round(v * 100), p_reason: reason.value });
+      await back(); say('Correction saved');
+    }), button('Back', back, 'plain')));
+}
+
+async function complaints() {
+  const list = await rpc('api_complaints', { p_session: session });
+  narrow(card('Complaints', ...(list.length ? list.map(m => {
+    const box = el('div', { className: 'item' }, el('b', { textContent: `${m.name} · ${m.user_id}` }),
+      el('div', { textContent: m.problem }), el('small', { textContent: `${m.at} · ${m.status}` }));
+    if (m.status === 'resolved') box.append(el('div', { textContent: 'Reply: ' + m.reply }));
+    else {
+      const [a, reply] = field('Your reply', { maxLength: 500 });
+      box.append(a, button('Send reply and close', async () => {
+        await rpc('api_reply', { p_session: session, p_id: m.id, p_reply: reply.value });
+        await complaints(); say('Reply sent');
+      }));
+    }
+    return box;
+  }) : [el('div', { textContent: 'No complaints' })])), button('Back', home, 'plain'));
 }
 
 function changePin() {
