@@ -107,7 +107,7 @@ function menu(current) {
   nav.className = session ? '' : 'hide';
   document.body.className = session ? 'in' : '';
   const items = [['Home', () => home()], ['Customers', () => customers()],
-    ...(role === 'owner' ? [['History', () => history(null)]] : []), ['My PIN', () => changePin()]];
+    ...(role === 'owner' ? [['History', () => history(null)], ['Staff', () => staffPage()]] : []), ['My PIN', () => changePin()]];
   nav.replaceChildren(...items.map(([name, fn]) => button(name, () => { intent = null; return fn() }, name === current ? 'on' : '')));
 }
 const show = (...nodes) => {
@@ -257,6 +257,32 @@ async function history(c) {
     ...(lines.length ? lines : [el('div', { textContent: 'No transactions yet' })])),
     button('Back', () => c ? customer(c) : home(), 'plain'));
   if (!c) menu('History');
+}
+
+async function staffPage() {
+  const list = await rpc('api_staff_list', { p_session: session });
+  const [a, name] = field('Staff name', { autocomplete: 'off' });
+  const [b, pin] = pinField('Starting PIN (6 or more digits)');
+  const add = card('Add staff', a, b, button('Add staff member', async () => {
+    await rpc('api_staff_add', { p_session: session, p_name: name.value, p_pin: pin.value });
+    await staffPage(); say('Staff added. Ask them to change the PIN under My PIN.');
+  }));
+  const rows = list.map(m => {
+    const head = el('div', { className: 'item' }, row(m.name, m.role === 'owner' ? 'Owner' : !m.active ? 'Turned off' : m.locked ? 'Locked' : 'Active'));
+    if (m.role === 'owner') return head;
+    const [c, p] = pinField('New PIN for ' + m.name);
+    head.append(c, button('Save new PIN', async () => {
+      await rpc('api_staff_reset', { p_session: session, p_staff: m.id, p_pin: p.value });
+      await staffPage(); say('New PIN saved for ' + m.name);
+    }, 'plain'), button(m.active ? 'Turn off account' : 'Turn on account', async () => {
+      if (m.active && !confirm(`Turn off ${m.name}'s account? They will be signed out.`)) return;
+      await rpc('api_staff_active', { p_session: session, p_staff: m.id, p_active: !m.active });
+      await staffPage();
+    }, 'plain'));
+    return head;
+  });
+  show(el('div', { className: 'pair' }, card('Staff accounts', ...rows), add));
+  menu('Staff');
 }
 
 function changePin() {
