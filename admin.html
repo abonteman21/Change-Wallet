@@ -121,7 +121,7 @@ const pill = s => el('span', { className: 'pill' + (!s.active ? ' bad' : s.days 
 
 async function home() {
   const d = await admin('api_a_overview');
-  if (tab === 'Home') d.stats = await admin('api_a_stats');
+  if (tab === 'Home') { d.stats = await admin('api_a_stats'); d.dups = await admin('api_a_duplicates') }
   if (tab === 'Home' || tab === 'Backups') d.backups = await admin('api_a_backups');
   const view = { Home: dashboard, Shops: shops, Codes: codes, Cards: cards, Backups: backups }[tab](d);
   show(el('h1', { textContent: tab === 'Home' ? 'Dashboard' : tab }), view);
@@ -145,7 +145,22 @@ function dashboard(d) {
         go('Shops', 'Open shops')),
       card('Backups', text(last ? 'Last backup: ' + last.at : 'No backup yet'),
         text(d.backups.month_done ? 'This month\'s copy has been made.' : 'This month\'s copy has not been downloaded yet.', 'muted'),
-        go('Backups', 'Open backups'))));
+        go('Backups', 'Open backups'))), ...(d.dups.length ? [duplicates(d.dups)] : []));
+}
+
+function duplicates(groups) {
+  return card('Same name, more than one account', text('Merge only after confirming it is the same person.', 'muted'),
+    ...groups.map(g => el('div', { className: 'item', style: 'display:block' }, el('b', { textContent: g.name }),
+      ...(g.differ ? [text('Different ID numbers: these are different people.', 'muted')] : []),
+      ...g.accounts.map(a => el('div', { className: 'item' },
+        text(`${a.user_id} · ID ${a.id_last4 ? '…' + a.id_last4 : 'not recorded'} · ${a.has_pin ? 'PIN set' : 'no PIN'}${a.email ? ' · ' + a.email : ''}`),
+        text(a.shops, 'muted'),
+        ...(g.differ ? [] : [button('Keep this one', async () => {
+          if (!confirm(`Keep ${a.user_id} and close the other account(s) named ${g.name}? This cannot be undone.`)) return;
+          for (const x of g.accounts) if (x.user_id !== a.user_id)
+            await admin('api_a_merge', { p_keep: a.user_id, p_extra: x.user_id });
+          await home(); say('Accounts merged into ' + a.user_id);
+        }, 'plain')]))))));
 }
 
 function shops(d) {
