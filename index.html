@@ -215,7 +215,7 @@ const names = { ADD: 'Added', SPEND: 'Spent', CASHOUT: 'Withdrawn', CORRECTION: 
 const entry = (t, withName, back) => el('div', { className: 'item' },
   row(withName ? t.name : names[t.type] || t.type, (t.cents > 0 ? '+' : '−') + money(Math.abs(t.cents))),
   el('small', { textContent: `${withName ? (names[t.type] || t.type) + ' · ' : ''}${t.note ? t.note + ' · ' : ''}${t.at} · by ${t.staff}` }),
-  ...(canFix && back && ['ADD', 'SPEND', 'CASHOUT'].includes(t.type) ? [button('Correct this entry', () => correct(t, back), 'plain')] : []));
+  ...(canFix && back && ['ADD', 'SPEND', 'CASHOUT', 'EXPIRE'].includes(t.type) ? [button(t.type === 'EXPIRE' ? 'Give this change back' : 'Correct this entry', () => correct(t, back), 'plain')] : []));
 
 async function fill(stats, table, recent) {
   try {
@@ -224,6 +224,7 @@ async function fill(stats, table, recent) {
     role = d.role; menu('Home');
     const me = await rpc('api_me', { p_session: session });
     canFix = me.can_fix;
+    if (role === 'owner' && stats.isConnected) stats.after(button(`Unused change: ${me.expiry_years ? 'expires after ' + me.expiry_years + ' year(s)' : 'never expires'}`, () => expiryPage(me.expiry_years), 'plain complaints'));
     if (canFix && stats.isConnected) stats.after(button(`Complaints (${me.open} open)`, complaints, me.open ? 'alt complaints' : 'plain complaints'));
     const boxes = [];
     if (role === 'owner') boxes.push(stat('Total change you owe', money(d.owed)), stat('Added today', money(d.added)),
@@ -323,6 +324,17 @@ async function complaints() {
     }
     return box;
   }) : [el('div', { textContent: 'No complaints' })])), button('Back', home, 'plain'));
+}
+
+function expiryPage(now) {
+  const pick = el('select', {}, ...[['', 'Never expires'], [1, 'After 1 year'], [2, 'After 2 years'], [3, 'After 3 years']]
+    .map(([v, t]) => el('option', { value: v, textContent: t, selected: String(v) === String(now ?? '') })));
+  narrow(card('Unused change', el('label', {}, 'Change expires when a customer has no activity', pick),
+    el('p', { textContent: 'Saving a new choice restarts the period from today. Customers see the date on their page. Tell your customers, and check the law allows it before choosing expiry.' }),
+    button('Save', async () => {
+      await rpc('api_set_expiry', { p_session: session, p_years: pick.value ? Number(pick.value) : null });
+      await home(); say('Saved');
+    }), button('Back', home, 'plain')));
 }
 
 function changePin() {
