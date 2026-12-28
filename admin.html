@@ -271,8 +271,7 @@ async function drawCard(c) {
   g.fillStyle = accent; g.fillRect(0, 0, 1011, 14);
   const icon = new Image(); icon.src = document.querySelector('link[rel=icon]')?.href || '';
   try { await icon.decode(); g.drawImage(icon, 52, 50, 88, 88) } catch {}
-  write('CHANGE WALLET', 162, 94, 'bold 40px', navy, 460, '3px');
-  write('by MK Link', 162, 132, '26px', '#66777d', 300, '1px');
+  write('CHANGE WALLET', 162, 108, 'bold 40px', navy, 460, '3px');
   const label = c.type === 'E-card' ? 'E-CARD' : c.type.toUpperCase() + ' CARD';
   g.font = 'bold 24px Helvetica, Arial, sans-serif'; g.letterSpacing = '2px';
   const w = g.measureText(label).width + 44;
@@ -308,6 +307,9 @@ async function preview(list) {
       button('Print or save as PDF', () => print()),
       ...(list.length === 1 && list[0].type === 'E-card' ? [button('Save e-card picture', () => {
         el('a', { href: imgs[0].src, download: `ChangeWallet-${list[0].user_id}.png` }).click();
+      }, 'plain'), button('Email it to ' + list[0].email, () => {
+        say('Save the picture first, then attach it to this email.');
+        location.href = `mailto:${encodeURIComponent(list[0].email).replace('%40', '@')}?subject=${encodeURIComponent('Your Change Wallet E-card')}&body=${encodeURIComponent(`Your E-card is attached. It is valid until ${list[0].expires}. Never share your PIN.`)}`;
       }, 'plain')] : []),
       button('Back', home, 'plain')),
     el('div', { className: 'sheet' }, ...imgs));
