@@ -147,6 +147,7 @@ function render(d) {
   const chips = el('div', { className: 'chips' }, ...['All', 'Added', 'Used'].map(f =>
     button(f, () => { filter = f; render(d) }, f === filter ? 'on' : '')));
   const activity = card(current ? 'Activity at ' + current.shop : 'Activity', chips,
+    ...(current?.expires && current.cents > 0 ? [el('div', { className: 'muted', textContent: `Use this change by ${current.expires} or it expires. Any new activity moves the date.` })] : []),
     ...(list.length ? list.map(t => el('div', { className: 'tx' + (t.cents < 0 ? ' out' : '') },
       el('span', { className: 'dot', textContent: t.cents > 0 ? '+' : '−', ariaHidden: 'true' }),
       el('div', { className: 'mid' }, el('b', { textContent: names[t.type] || t.type }),
