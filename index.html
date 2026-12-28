@@ -4,33 +4,83 @@
 <title>Change Wallet - Shop</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font:16px system-ui,sans-serif;background:#eef6f6;color:#10333a}
-header{background:#0b7a80;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
-main{max-width:480px;margin:auto;padding:12px}
-section{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px}
+body{margin:0;font:16px system-ui,sans-serif;background:#f4f7f7;color:#12282c}
+header{background:#0b6166;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header b{font-size:19px}
+main{max-width:520px;margin:auto;padding:12px}
+section{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px}
 h2{margin:0 0 8px;font-size:18px}
-label{display:block;margin-top:10px;font-size:14px}
-input,select,button{width:100%;font:inherit;padding:12px;margin-top:6px;border-radius:8px;border:1px solid #b7d0d2;background:#fff;color:inherit}
-input[type=checkbox]{width:auto;margin-right:8px}
-button{background:#0b7a80;color:#fff;border:0;font-weight:600}
-button.alt{background:#e88a1a}
-button.plain{background:#dcebec;color:#10333a}
-header button{width:auto;margin:0;padding:8px 12px}
+label{display:block;margin-top:10px;font-size:14px;font-weight:600}
+input,select,button{width:100%;font:inherit;padding:12px;margin-top:6px;border-radius:10px;border:1px solid #cbdcdd;background:#fff;color:inherit;min-height:48px}
+input[type=checkbox]{width:auto;min-height:0;margin-right:8px}
+button{background:#0b6166;color:#fff;border:0;font-weight:600;cursor:pointer}
+button.alt{background:#f29a2e;color:#2b1a00}
+button.plain{background:#dfeced;color:#12282c}
+header button{width:auto;margin:0;padding:8px 14px;min-height:44px}
 .big{font-size:32px;font-weight:700;margin:4px 0}
-#msg{position:sticky;top:0;padding:12px 16px;background:#10333a;color:#fff;display:none}
+#msg{position:sticky;top:0;z-index:2;padding:12px 16px;background:#12282c;color:#fff;display:none}
 .row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
-.item{border-bottom:1px solid #dcebec;padding:6px 0}
-.hide{display:none}
+.item{border-bottom:1px solid #dfeced;padding:6px 0}
+.hide{display:none!important}
+
+/* menu: bottom bar on phones */
+body.in{padding-bottom:76px}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;gap:4px;padding:6px 6px 10px;background:#fff;border-top:1px solid #cbdcdd}
+#nav button{flex:1;margin:0;padding:8px 4px;background:#fff;color:#4a6468;font-size:14px}
+#nav button.on{background:#dfeced;color:#0b6166}
+
+/* home screen */
+.home{display:flex;flex-direction:column}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.tiles button{margin:0;min-height:72px}
+.tiles button.tall{min-height:108px;font-size:18px}
+.tiles button.white{background:#fff;color:#12282c;border:1px solid #cbdcdd}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stat{background:#fff;border-radius:14px;padding:14px}
+.stat span{display:block;font-size:13px;color:#4a6468}
+.stat b{font-size:22px}
+.find{order:1}.tiles{order:2}.stats{order:3}.table{order:4}.recent{order:5}
+.table{display:none}
+
+/* tablets */
+@media (min-width:640px){
+  main{max-width:860px;padding:20px}
+  body.in{padding-bottom:0}
+  #nav{position:static;border-top:0;border-bottom:1px solid #cbdcdd;padding:8px 20px}
+  .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tiles button.tall{min-height:96px}
+  .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  .narrow{max-width:520px;margin-left:auto;margin-right:auto}
+}
+
+/* laptops and desktops: side menu and customer table */
+@media (min-width:1024px){
+  body.in{padding-left:220px}
+  #nav{position:fixed;top:0;bottom:0;right:auto;width:220px;flex-direction:column;justify-content:flex-start;gap:8px;padding:84px 14px;background:#0b4f54;border:0}
+  #nav button{flex:none;text-align:left;padding:12px;background:transparent;color:#fff;font-size:15px}
+  #nav button.on{background:#fff;color:#0b4f54}
+  main{max-width:1100px;padding:28px}
+  header{padding:14px 28px}
+  .stats{order:1}.find{order:2}.tiles{order:3}.table{order:4}.recent{order:5}
+  .table{display:block}
+  .tiles button,.tiles button.tall{min-height:52px;font-size:16px}
+}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:13px;color:#4a6468;font-weight:600;padding:6px 8px}
+td{padding:8px;border-top:1px solid #dfeced}
+td button{margin:0;width:auto;min-height:44px;padding:8px 16px}
 </style></head><body>
 <header><b id="title">Change Wallet</b><button id="out" class="plain hide">Sign out</button></header>
 <div id="msg" role="status"></div>
+<nav id="nav" class="hide" aria-label="Menu"></nav>
 <main id="app"></main>
 <script>
 const app = document.getElementById('app'), msg = document.getElementById('msg');
 const get = k => { try { return localStorage.getItem(k) } catch { return mem[k] } };
 const put = (k, v) => { mem[k] = v; try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} };
 const mem = {};
-let session = null, busy = false;
+let session = null, busy = false, role = null, intent = null;
 
 const say = t => { msg.textContent = t; msg.style.display = t ? 'block' : 'none' };
 const money = c => 'A$' + (c / 100).toFixed(2);
@@ -49,8 +99,21 @@ const button = (text, fn, cls = '') => el('button', { textContent: text, classNa
   try { await fn() } catch (e) { say(e.message) }
   busy = false;
 }});
-const show = (...nodes) => { app.replaceChildren(...nodes); document.getElementById('out').className = session ? 'plain' : 'hide' };
+const nav = document.getElementById('nav');
+function menu(current) {
+  nav.className = session ? '' : 'hide';
+  document.body.className = session ? 'in' : '';
+  const items = [['Home', () => home()], ['Customers', () => customers()],
+    ...(role === 'owner' ? [['History', () => history(null)]] : []), ['My PIN', () => changePin()]];
+  nav.replaceChildren(...items.map(([name, fn]) => button(name, () => { intent = null; return fn() }, name === current ? 'on' : '')));
+}
+const show = (...nodes) => {
+  app.replaceChildren(...nodes);
+  document.getElementById('out').className = session ? 'plain' : 'hide';
+  menu(''); scrollTo(0, 0);
+};
 const card = (title, ...kids) => el('section', {}, el('h2', { textContent: title }), ...kids);
+const narrow = (...nodes) => show(el('div', { className: 'narrow' }, ...nodes));
 
 async function rpc(name, args) {
   let r;
@@ -70,7 +133,7 @@ async function rpc(name, args) {
 function setup() {
   const [a, url] = field('Project URL', { placeholder: 'https://xxxx.supabase.co', value: get('cw_url') || '' });
   const [b, key] = field('Publishable (or anon) key');
-  show(card('Connect (first time only)', a, b, button('Save', () => {
+  narrow(card('Connect (first time only)', a, b, button('Save', () => {
     const k = key.value.trim();
     let role = '';
     try { role = JSON.parse(atob(k.split('.')[1])).role } catch {}
@@ -83,20 +146,20 @@ function setup() {
 
 function activate() {
   const [a, key] = field('Shop key', { placeholder: 'XXXX-XXXX-XXXX', autocomplete: 'off' });
-  show(card('Activate this device', a, button('Activate', async () => {
+  narrow(card('Activate this device', a, button('Activate', async () => {
     const r = await rpc('api_activate', { p_key: key.value });
     put('cw_device', r.device); put('cw_shop', r.shop); await login();
   }), button('Change connection', setup, 'plain')));
 }
 
 async function login() {
-  session = null;
+  session = null; role = null; intent = null;
   document.getElementById('title').textContent = get('cw_shop') || 'Change Wallet';
   show(card('Loading…', button('Try again', login), button('Use another shop key', activate, 'plain')));
   const staff = await rpc('api_staff', { p_device: get('cw_device') });
   const who = el('select', {}, ...staff.map(s => el('option', { value: s.id, textContent: s.name })));
   const [b, pin] = pinField('Your PIN');
-  show(card('Staff sign in', el('label', {}, 'Name', who), b, button('Sign in', async () => {
+  narrow(card('Staff sign in', el('label', {}, 'Name', who), b, button('Sign in', async () => {
     const r = await rpc('api_login', { p_device: get('cw_device'), p_staff: who.value, p_pin: pin.value });
     session = r.session; home();
   }), button('Use another shop key', activate, 'plain')));
@@ -106,64 +169,88 @@ const pick = c => button(`${c.name} · ${c.user_id} · ${money(c.cents)}`, () =>
 const row = (label, value) => el('div', { className: 'row' }, el('span', { textContent: label }), el('b', { textContent: value }));
 
 function home() {
-  const [a, q] = field('Name or User ID');
+  const [a, q] = field('Find a customer', { placeholder: 'Name or User ID' });
   const list = el('div');
-  const today = card('Today', el('div', { textContent: 'Loading…' }));
-  const allHistory = button('Shop history', () => history(null), 'plain');
-  allHistory.classList.add('hide');
-  show(today, card('Find customer', a, button('Search', async () => {
+  const find = async () => {
     const found = await rpc('api_find', { p_session: session, p_query: q.value });
     list.replaceChildren(...found.map(pick));
     if (!found.length) say('No customer found');
-  }), list), button('+ New customer', newCustomer, 'alt'),
-  button('All customers', customers, 'plain'), allHistory, button('Change my PIN', changePin, 'plain'));
-  summary(today, allHistory);
+  };
+  q.onkeydown = e => { if (e.key === 'Enter') searchButton.click() };
+  const searchButton = button('Search', find);
+  const need = what => () => { intent = what; say('Find the customer first, then tap the name.'); q.focus() };
+  const tiles = el('div', { className: 'tiles' },
+    button('+ Add change', need('add'), 'tall'), button('− Use change', need('use'), 'tall alt'),
+    button('New customer', newCustomer, 'white'), button('All customers', customers, 'white'));
+  const stats = el('div', { className: 'stats' });
+  const table = el('section', { className: 'table' });
+  const recent = el('section', { className: 'recent hide' });
+  show(el('div', { className: 'home' },
+    el('section', { className: 'find' }, a, searchButton, list), tiles, stats, table, recent));
+  menu('Home');
+  fill(stats, table, recent);
 }
 
-async function summary(box, allHistory) {
-  const title = el('h2', { textContent: 'Today' });
+const stat = (label, value) => el('div', { className: 'stat' }, el('span', { textContent: label }), el('b', { textContent: value }));
+const names = { ADD: 'Added', SPEND: 'Spent', CASHOUT: 'Withdrawn', CORRECTION: 'Correction', EXPIRE: 'Expired' };
+const entry = (t, withName) => el('div', { className: 'item' },
+  row(withName ? t.name : names[t.type] || t.type, (t.cents > 0 ? '+' : '−') + money(Math.abs(t.cents))),
+  el('small', { textContent: `${withName ? (names[t.type] || t.type) + ' · ' : ''}${t.at} · by ${t.staff}` }));
+
+async function fill(stats, table, recent) {
   try {
     const d = await rpc('api_dashboard', { p_session: session });
-    const rows = [];
-    if (d.role === 'owner') {
-      allHistory.classList.remove('hide');
-      rows.push(row('Change added', money(d.added)), row('Spent on goods', money(d.spent)),
-        row('Cash withdrawn', money(d.withdrawn)), row('Total change you owe', money(d.owed)),
-        row('Customers', d.customers));
+    if (!stats.isConnected) return;
+    role = d.role; menu('Home');
+    const boxes = [];
+    if (role === 'owner') boxes.push(stat('Total change you owe', money(d.owed)), stat('Added today', money(d.added)),
+      stat('Spent today', money(d.spent)), stat('Withdrawn today', money(d.withdrawn)), stat('Customers', d.customers));
+    boxes.push(stat('Subscription days left', d.days_left));
+    stats.replaceChildren(...boxes);
+
+    const all = await rpc('api_customers', { p_session: session });
+    const cell = x => el('td', {}, x);
+    const head = el('tr', {}, ...['Customer', 'User ID', 'Balance', ''].map(t => el('th', { textContent: t })));
+    table.replaceChildren(el('h2', { textContent: 'Customers' }),
+      all.length ? el('table', {}, head, ...all.slice(0, 10).map(c => el('tr', {}, cell(c.name), cell(c.user_id),
+        cell(money(c.cents)), cell(button('Open', () => customer(c), 'plain')))))
+      : el('div', { textContent: 'No customers yet' }));
+
+    if (role === 'owner') {
+      const items = await rpc('api_history', { p_session: session, p_user_id: null });
+      recent.replaceChildren(el('h2', { textContent: 'Recent' }),
+        ...(items.length ? items.slice(0, 5).map(t => entry(t, true)) : [el('div', { textContent: 'No transactions yet' })]));
+      recent.classList.remove('hide');
     }
-    rows.push(row('Subscription days left', d.days_left));
-    box.replaceChildren(title, ...rows);
-  } catch (e) {
-    box.replaceChildren(title, el('div', { textContent: e.message }));
-  }
+  } catch (e) { say(e.message) }
 }
 
 async function customers() {
   const all = await rpc('api_customers', { p_session: session });
   show(card('All customers', ...(all.length ? all.map(pick) : [el('div', { textContent: 'No customers yet' })])),
     button('Back', home, 'plain'));
+  menu('Customers');
 }
 
 async function history(c) {
   const items = await rpc('api_history', { p_session: session, p_user_id: c ? c.user_id : null });
-  const names = { ADD: 'Added', SPEND: 'Spent', CASHOUT: 'Withdrawn', CORRECTION: 'Correction', EXPIRE: 'Expired' };
-  const lines = items.map(t => el('div', { className: 'item' },
-    row(names[t.type] || t.type, (t.cents > 0 ? '+' : '−') + money(Math.abs(t.cents))),
-    el('small', { textContent: `${t.at} · ${c ? '' : t.name + ' · '}by ${t.staff}` })));
+  const lines = items.map(t => entry(t, !c));
   show(card(c ? 'History: ' + c.name : 'Shop history (latest 50)',
     ...(lines.length ? lines : [el('div', { textContent: 'No transactions yet' })])),
     button('Back', () => c ? customer(c) : home(), 'plain'));
+  if (!c) menu('History');
 }
 
 function changePin() {
   const [a, old] = pinField('Current PIN');
   const [b, p1] = pinField('New PIN (6 or more digits)');
   const [c, p2] = pinField('Repeat new PIN');
-  show(card('Change my PIN', a, b, c, button('Save new PIN', async () => {
+  narrow(card('Change my PIN', a, b, c, button('Save new PIN', async () => {
     if (p1.value !== p2.value) throw new Error('New PINs do not match');
     await rpc('api_change_pin', { p_session: session, p_old: old.value, p_new: p1.value });
     home(); say('PIN changed');
   }), button('Back', home, 'plain')));
+  menu('My PIN');
 }
 
 function newCustomer() {
@@ -171,7 +258,7 @@ function newCustomer() {
   const [b, email] = field('Email (optional)', { type: 'email' });
   const box = el('input', { type: 'checkbox' });
   const [c, last4] = field('Last 4 digits of ID (with permission)', { maxLength: 4 });
-  show(card('New customer', a, b, el('label', {}, box, 'National ID checked'), c,
+  narrow(card('New customer', a, b, el('label', {}, box, 'National ID checked'), c,
     button('Register', async () => {
       const r = await rpc('api_new_customer', { p_session: session, p_name: name.value,
         p_email: email.value, p_id_checked: box.checked, p_id_last4: last4.value.trim() });
@@ -200,7 +287,7 @@ function customer(c) {
   }
   const [a, add] = field('Change to add (A$)', { inputMode: 'decimal' });
   let ref = null, refCents = null;
-  nodes.push(card('Add change', a, button('Add', async () => {
+  const addCard = (card('Add change', a, button('Add', async () => {
     const n = cents(add);
     // Same reference on retry, so a lost reply cannot save it twice
     if (n !== refCents) { ref = crypto.randomUUID(); refCents = n }
@@ -213,15 +300,17 @@ function customer(c) {
     const id = await rpc('api_request', { p_session: session, p_user_id: c.user_id, p_type: type, p_cents: n });
     approve(c, id, type, n);
   };
-  nodes.push(card('Use change', b, button('Spend on goods', ask('SPEND'), 'alt'), button('Withdraw cash', ask('CASHOUT'), 'alt')));
+  const useCard = card('Use change', b, button('Spend on goods', ask('SPEND'), 'alt'), button('Withdraw cash', ask('CASHOUT'), 'alt'));
+  nodes.push(el('div', { className: 'pair' }, addCard, useCard));
   nodes.push(button('History', () => history(c), 'plain'), button('Back', home, 'plain'));
   show(...nodes);
+  if (intent) { (intent === 'add' ? add : out).focus(); intent = null }
 }
 
 function approve(c, id, type, n) {
   const [a, pin] = pinField('Customer PIN');
   const send = value => rpc('api_answer', { p_session: session, p_approval: id, p_pin: value });
-  show(card('Customer: check and approve',
+  narrow(card('Customer: check and approve',
     el('div', { textContent: `${get('cw_shop')}: ${type === 'SPEND' ? 'spend' : 'cash withdrawal'} by ${c.name}` }),
     el('div', { className: 'big', textContent: money(n) }), a,
     button('Approve', async () => {
