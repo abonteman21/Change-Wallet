@@ -165,7 +165,11 @@ function shops(d) {
       el('div', { className: 'actions' }, plan, button('Make code', async () => {
         const r = await admin('api_a_new_code', { p_shop: s.id, p_plan: plan.value });
         once('Subscription code for ' + s.name, r.code, 'Give this to the shop after payment. It works once and cannot be shown again.');
-      }), button('New shop key', async () => {
+      }), button('Reset owner PIN', async () => {
+        if (!confirm(`Reset the owner PIN for ${s.name}? Only do this after checking that you are dealing with the owner.`)) return;
+        const r = await admin('api_a_reset_pin', { p_shop: s.id });
+        once(`Temporary PIN for ${r.owner} (${s.name})`, r.pin, 'Give it to the owner privately. They should sign in and tap My PIN to change it straight away.');
+      }, 'plain'), button('New shop key', async () => {
         if (!confirm(`Make a new key for ${s.name}? The old key stops working and all its devices are signed out.`)) return;
         const r = await admin('api_a_new_key', { p_shop: s.id });
         once('New shop key for ' + s.name, r.shop_key, 'The old key no longer works.');
