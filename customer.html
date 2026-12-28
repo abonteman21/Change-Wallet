@@ -166,7 +166,9 @@ function render(d) {
 
 async function myCards() {
   const d = await rpc('api_c_cards', { p_session: session });
-  const kinds = [['Plastic', 'Plastic card (5 years)'], ['Laminated', 'Laminated card (1 year)'], ['E-card', 'E-card (3 months)']];
+  const email = await rpc('api_c_email', { p_session: session });
+  const [mailBox, mail] = field('Email address', { type: 'email', value: email, autocomplete: 'email' });
+  const kinds = [['Plastic', 'Plastic card (5 years)'], ['Laminated', 'Laminated card (1 year)'], ['E-card', 'E-card (3 months, sent by email)']];
   const type = el('select', {}, ...kinds.map(([value, textContent]) => el('option', { value, textContent })));
   const shop = el('select', {}, ...d.shops.map(x => el('option', { value: x.id, textContent: x.name })));
   show(el('div', { className: 'narrow' },
@@ -179,7 +181,12 @@ async function myCards() {
       button('Send request', async () => {
         await rpc('api_c_request_card', { p_session: session, p_type: type.value, p_shop: shop.value });
         await myCards(); say('Request sent');
-      })])), button('Back', home, 'plain')));
+      })])),
+    card('My email', el('div', { textContent: 'An E-card is sent to this address.' }), mailBox,
+      button('Save email', async () => {
+        await rpc('api_c_set_email', { p_session: session, p_email: mail.value });
+        await myCards(); say('Email saved');
+      }, 'plain'), button('Back', home, 'plain'))));
 }
 
 async function report(shopName) {
