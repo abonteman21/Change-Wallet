@@ -484,10 +484,10 @@ function customer(c) {
   const [ub, useNo] = field('Receipt, invoice or page number (needed for goods)', { maxLength: 60, autocomplete: 'off' });
   const useCard = card('Use change', b, el('label', {}, 'Recorded in', useKind), ub, button('Spend on goods', ask('SPEND'), 'alt'), button('Withdraw cash', ask('CASHOUT'), 'alt'));
   nodes.push(el('div', { className: 'pair' }, addCard, useCard));
-  const type = el('select', {}, ...[['Plastic', 'Plastic ID card'], ['Laminated', 'Laminated paper card']]
+  const type = el('select', {}, ...[['Plastic', 'Plastic ID card (5 years)'], ['Laminated', 'Laminated paper card (1 year)'], ['E-card', 'E-card (3 months)']]
     .map(([value, textContent]) => el('option', { value, textContent })));
   const agreed = el('input', { type: 'checkbox' });
-  nodes.push(card('Printed QR card', el('label', {}, 'Card type', type),
+  nodes.push(card('QR card', el('label', {}, 'Card type', type),
     el('label', {}, agreed, 'Customer agrees to pay for the card'),
     button('Send card request', async () => {
       if (!agreed.checked) throw new Error('Tick that the customer agrees to pay');
