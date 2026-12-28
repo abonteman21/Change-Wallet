@@ -13,7 +13,7 @@ main{max-width:520px;margin:auto;padding:14px}
 section{background:#fff;border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px #0b4f541a}
 h2{margin:0 0 8px;font-size:17px}
 label{display:block;margin-top:10px;font-size:14px;font-weight:600}
-input,button{width:100%;font:inherit;padding:12px;margin-top:6px;border-radius:10px;border:1px solid #cbdcdd;background:#fff;color:inherit;min-height:48px}
+input,select,textarea,button{width:100%;font:inherit;padding:12px;margin-top:6px;border-radius:10px;border:1px solid #cbdcdd;background:#fff;color:inherit;min-height:48px}
 button{background:#0b6166;color:#fff;border:0;font-weight:600;cursor:pointer}
 button.plain{background:#fff;color:#0b4f54;border:1px solid #cbdcdd}
 header button{width:auto;margin:0;min-height:44px;padding:8px 14px}
@@ -156,9 +156,28 @@ function render(d) {
     : [el('div', { textContent: 'No transactions yet' })]),
     el('div', { className: 'muted', textContent: 'Shows the latest 20. Print the statement for everything.' }));
 
+  actions.append(button('Report a problem', () => report(current?.shop), 'plain'));
+
   const y = scrollY;
   show(el('div', { className: 'dash' }, el('div', {}, wallet, shops, actions), activity));
   scrollTo(0, y);
+}
+
+async function report(shopName) {
+  const d = await rpc('api_c_complaints', { p_session: session });
+  const pick = el('select', {}, ...d.shops.map(x => el('option', { value: x.id, textContent: x.name, selected: x.name === shopName })));
+  const text = el('textarea', { rows: 4, maxLength: 500 });
+  show(el('div', { className: 'narrow' },
+    card('Report a problem', el('label', {}, 'Shop', pick), el('label', {}, 'What is wrong? Add the date, amount or receipt number.', text),
+      button('Send to shop', async () => {
+        await rpc('api_c_complain', { p_session: session, p_shop: pick.value, p_problem: text.value });
+        await report(shopName); say('Sent. The shop will reply here.');
+      }), button('Back', home, 'plain')),
+    card('My reports', ...(d.list.length ? d.list.map(m => el('div', { className: 'tx' }, el('div', { className: 'mid' },
+      el('b', { textContent: `${m.shop} · ${m.status === 'open' ? 'Waiting for reply' : 'Answered'}` }),
+      el('div', { textContent: m.problem }), el('div', { className: 'muted', textContent: m.at }),
+      ...(m.reply ? [el('div', { textContent: 'Shop reply: ' + m.reply })] : []))))
+      : [el('div', { textContent: 'No reports yet' })]))));
 }
 
 // Full history, laid out for paper or "Save as PDF"
