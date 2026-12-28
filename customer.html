@@ -112,7 +112,7 @@ async function signIn() {
     el('p', { textContent: 'No PIN, or forgot it? Visit your shop with your ID.' }))));
   // A scanned card opens this page as customer.html?c=CARDCODE
   const code = new URLSearchParams(location.search).get('c');
-  if (code) try { id.value = await rpc('api_c_card', { p_code: code }) || ''; if (id.value) pin.focus() } catch {}
+  if (code) try { id.value = await rpc('api_c_card', { p_code: code }) || ''; if (id.value) pin.focus() } catch (e) { say(e.message) }
 }
 
 const names = { ADD: 'Added', SPEND: 'Spent', CASHOUT: 'Withdrawn', CORRECTION: 'Correction', EXPIRE: 'Expired' };
@@ -141,7 +141,7 @@ function render(d) {
       return b;
     }));
   const actions = el('div', { className: 'actions' }, button('Print statement', () => statement()),
-    button('Refresh', home, 'plain'), button('Change my PIN', changePin, 'plain'));
+    button('Refresh', home, 'plain'), button('Change my PIN', changePin, 'plain'), button('My QR cards', myCards, 'plain'));
 
   const list = (current?.history || []).filter(t => filter === 'All' || (filter === 'Added' ? t.cents > 0 : t.cents < 0));
   const chips = el('div', { className: 'chips' }, ...['All', 'Added', 'Used'].map(f =>
@@ -162,6 +162,24 @@ function render(d) {
   const y = scrollY;
   show(el('div', { className: 'dash' }, el('div', {}, wallet, shops, actions), activity));
   scrollTo(0, y);
+}
+
+async function myCards() {
+  const d = await rpc('api_c_cards', { p_session: session });
+  const kinds = [['Plastic', 'Plastic card (5 years)'], ['Laminated', 'Laminated card (1 year)'], ['E-card', 'E-card (3 months)']];
+  const type = el('select', {}, ...kinds.map(([value, textContent]) => el('option', { value, textContent })));
+  const shop = el('select', {}, ...d.shops.map(x => el('option', { value: x.id, textContent: x.name })));
+  show(el('div', { className: 'narrow' },
+    card('My QR cards', ...(d.cards.length ? d.cards.map(c => el('div', { className: 'tx' }, el('div', { className: 'mid' },
+      el('b', { textContent: c.type }), el('div', { textContent: c.valid ? 'Valid until ' + c.expires : `Expired on ${c.expires}. Ask for a new card.` }))))
+      : [el('div', { textContent: 'You have no QR card yet' })])),
+    card('Request a new card', ...(d.waiting ? [el('div', { textContent: `Your ${d.waiting} request is waiting.` })] : [
+      el('label', {}, 'Card type', type), el('label', {}, 'Collect from', shop),
+      el('p', { textContent: 'A card fee may apply. Ask the shop.' }),
+      button('Send request', async () => {
+        await rpc('api_c_request_card', { p_session: session, p_type: type.value, p_shop: shop.value });
+        await myCards(); say('Request sent');
+      })])), button('Back', home, 'plain')));
 }
 
 async function report(shopName) {
