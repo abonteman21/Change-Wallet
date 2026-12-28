@@ -305,6 +305,21 @@ function existing(r, idNumber, createAnyway, form) {
     button('Back', () => narrow(form), 'plain')));
 }
 
+// Customer forgot their PIN: check the ID card, then the customer types a new one
+function forgot(c) {
+  const [a, idno] = field('National ID number', { autocomplete: 'off' });
+  const box = el('input', { type: 'checkbox' });
+  const [b, p1] = pinField('Customer types a new PIN (6 or more digits)');
+  const [d, p2] = pinField('Repeat new PIN');
+  narrow(card('New PIN for ' + c.name, a, el('label', {}, box, 'ID card checked, this is the customer'), b, d,
+    button('Save new PIN', async () => {
+      if (!box.checked) throw new Error('Check the national ID card, then tick the box');
+      if (p1.value !== p2.value) throw new Error('PINs do not match');
+      await rpc('api_forgot_pin', { p_session: session, p_user_id: c.user_id, p_id_number: idno.value, p_new_pin: p1.value });
+      customer(c); say('New PIN saved for ' + c.name);
+    }), button('Back', () => customer(c), 'plain')));
+}
+
 // Amount typed in dollars, kept as whole cents
 function cents(input) {
   const v = input.value.trim().replace(',', '.');
@@ -362,6 +377,7 @@ function customer(c) {
       await rpc('api_request_card', { p_session: session, p_user_id: c.user_id, p_type: type.value });
       agreed.checked = false; say('Card request sent to the admin');
     }, 'plain')));
+  if (c.has_pin) nodes.push(button('Forgot or locked PIN', () => forgot(c), 'plain'));
   nodes.push(button('History', () => history(c), 'plain'), button('Back', home, 'plain'));
   show(...nodes);
   if (intent) { (intent === 'add' ? add : out).focus(); intent = null }
