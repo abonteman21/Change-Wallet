@@ -46,7 +46,8 @@ header button{width:auto;margin:0;min-height:44px;padding:8px 14px}
   body{background:#fff;color:#000;font-size:12px}
   header,#app,#msg{display:none!important}
   #print{display:block}
-  #print h1{font-size:20px;margin:0 0 4px}
+  #print .phead{display:flex;align-items:center;gap:12px;border-bottom:2px solid #0b6166;padding-bottom:8px;margin-bottom:8px}
+  #print h1{font-size:20px;margin:0}
   #print h2{margin:18px 0 6px;font-size:14px}
   #print table{width:100%;border-collapse:collapse}
   #print th,#print td{border-bottom:1px solid #999;padding:5px 4px;text-align:left;vertical-align:top}
@@ -174,7 +175,10 @@ async function statement() {
       s.history.length ? el('table', {}, el('thead', {}, head), el('tbody', {}, ...rows))
         : el('div', { textContent: 'No transactions yet' })];
   });
-  document.getElementById('print').replaceChildren(el('h1', { textContent: 'Change Wallet statement' }),
+  const logo = el('img', { src: document.querySelector('header img').src, alt: '', width: 56, height: 56 });
+  await logo.decode().catch(() => {});
+  document.getElementById('print').replaceChildren(el('div', { className: 'phead' }, logo,
+    el('h1', { textContent: 'Change Wallet statement' })),
     el('div', { textContent: `${d.name} · ${d.user_id}` }),
     el('div', { textContent: 'Printed ' + d.printed + ' (Kiritimati time)' }), ...blocks);
   window.print();
