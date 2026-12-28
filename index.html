@@ -307,10 +307,15 @@ function customer(c) {
   const [b, out] = field('Amount (A$)', { inputMode: 'decimal' });
   const ask = type => async () => {
     const n = cents(out);
-    const id = await rpc('api_request', { p_session: session, p_user_id: c.user_id, p_type: type, p_cents: n });
-    approve(c, id, type, n);
+    const no = useNo.value.trim();
+    if (type === 'SPEND' && !no) throw new Error('Enter the receipt, invoice or page number');
+    const id = await rpc('api_request', { p_session: session, p_user_id: c.user_id, p_type: type, p_cents: n,
+      p_ref_type: useKind.value, p_ref_no: no });
+    approve(c, id, type, n, no ? useKind.value + ' ' + no : '');
   };
-  const useCard = card('Use change', b, button('Spend on goods', ask('SPEND'), 'alt'), button('Withdraw cash', ask('CASHOUT'), 'alt'));
+  const useKind = el('select', {}, ...['Receipt', 'Invoice', 'Ledger book'].map(v => el('option', { value: v, textContent: v })));
+  const [ub, useNo] = field('Receipt, invoice or page number (needed for goods)', { maxLength: 60, autocomplete: 'off' });
+  const useCard = card('Use change', b, el('label', {}, 'Recorded in', useKind), ub, button('Spend on goods', ask('SPEND'), 'alt'), button('Withdraw cash', ask('CASHOUT'), 'alt'));
   nodes.push(el('div', { className: 'pair' }, addCard, useCard));
   const type = el('select', {}, ...[['Plastic', 'Plastic ID card'], ['Laminated', 'Laminated paper card']]
     .map(([value, textContent]) => el('option', { value, textContent })));
@@ -327,15 +332,17 @@ function customer(c) {
   if (intent) { (intent === 'add' ? add : out).focus(); intent = null }
 }
 
-function approve(c, id, type, n) {
+function approve(c, id, type, n, note) {
   const [a, pin] = pinField('Customer PIN');
   const send = value => rpc('api_answer', { p_session: session, p_approval: id, p_pin: value });
   narrow(card('Customer: check and approve',
     el('div', { textContent: `${get('cw_shop')}: ${type === 'SPEND' ? 'spend' : 'cash withdrawal'} by ${c.name}` }),
-    el('div', { className: 'big', textContent: money(n) }), a,
+    el('div', { className: 'big', textContent: money(n) }),
+    el('div', { textContent: note ? 'Reference: ' + note : '' }),
+    el('div', { textContent: `Balance after: ${money(c.cents - n)}` }), a,
     button('Approve', async () => {
       const r = await send(pin.value); pin.value = '';
-      if (r === 'APPROVED') { c.cents -= n; customer(c); say('Approved ' + money(n)); return }
+      if (r === 'APPROVED') { c.cents -= n; customer(c); say('Approved ' + money(n) + (note ? ' · ' + note : '')); return }
       if (r === 'WRONG_PIN') throw new Error('Wrong PIN. Try again.');
       customer(c);
       say({ LOCKED: 'Account locked after 5 wrong tries', EXPIRED: 'Request expired',
