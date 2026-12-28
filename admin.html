@@ -261,24 +261,42 @@ function codes(d) {
 }
 
 // ID-card size (85.6 x 54 mm) at 300 dpi
+const ACCENT = { Plastic: '#b8912f', Laminated: '#12877f', 'E-card': '#e07f1f' };
 async function drawCard(c) {
   const cv = document.createElement('canvas'); cv.width = 1011; cv.height = 638;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d'), navy = '#0c2d3a', accent = ACCENT[c.type];
+  const write = (t, x, y, font, color, max, space = '0px') => {
+    g.font = font + ' Helvetica, Arial, sans-serif'; g.fillStyle = color; g.letterSpacing = space; g.fillText(t, x, y, max); g.letterSpacing = '0px' };
   g.fillStyle = '#fff'; g.fillRect(0, 0, 1011, 638);
-  g.fillStyle = '#0b6166'; g.fillRect(0, 0, 1011, 150);
-  g.fillStyle = '#f29a2e'; g.fillRect(0, 150, 1011, 12);
+  g.fillStyle = accent; g.fillRect(0, 0, 1011, 14);
   const icon = new Image(); icon.src = document.querySelector('link[rel=icon]')?.href || '';
-  try { await icon.decode(); g.drawImage(icon, 36, 27, 96, 96) } catch {}
-  g.fillStyle = '#fff'; g.font = 'bold 56px sans-serif'; g.fillText('Change Wallet', 158, 95);
+  try { await icon.decode(); g.drawImage(icon, 52, 50, 88, 88) } catch {}
+  write('CHANGE WALLET', 162, 94, 'bold 40px', navy, 460, '3px');
+  write('by MK Link', 162, 132, '26px', '#66777d', 300, '1px');
+  const label = c.type === 'E-card' ? 'E-CARD' : c.type.toUpperCase() + ' CARD';
+  g.font = 'bold 24px Helvetica, Arial, sans-serif'; g.letterSpacing = '2px';
+  const w = g.measureText(label).width + 44;
+  g.fillStyle = accent; g.beginPath(); g.roundRect(959 - w, 68, w, 50, 25); g.fill();
+  write(label, 981 - w, 101, 'bold 24px', '#fff', w, '2px');
+  g.fillStyle = '#dde4e6'; g.fillRect(52, 170, 907, 2);
+  write('CARD HOLDER', 52, 222, 'bold 21px', '#7b8a90', 500, '3px');
+  write(c.name, 52, 272, 'bold 46px', navy, 530);
+  write('USER ID', 52, 332, 'bold 21px', '#7b8a90', 500, '3px');
+  write(c.user_id, 52, 378, '40px', navy, 530, '2px');
+  write('ISSUED', 52, 440, 'bold 21px', '#7b8a90', 200, '3px');
+  write(c.issued, 52, 480, '32px', navy, 220);
+  write('VALID UNTIL', 312, 440, 'bold 21px', '#7b8a90', 260, '3px');
+  write(c.expires, 312, 480, 'bold 32px', navy, 260);
   const q = qrcode(0, 'M'); q.addData(new URL('customer.html?c=' + c.code, location.href).href); q.make();
-  const n = q.getModuleCount(), size = Math.floor(380 / n), x = 1011 - n * size - 45, y = 200;
+  const n = q.getModuleCount(), size = Math.floor(300 / n), side = n * size, x = 931 - side, y = 204;
+  g.strokeStyle = '#dde4e6'; g.lineWidth = 3; g.beginPath(); g.roundRect(x - 26, y - 14, side + 52, side + 28, 16); g.stroke();
   g.fillStyle = '#000';
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(x + k * size, y + r * size, size, size);
-  g.fillStyle = '#12282c'; g.font = 'bold 46px sans-serif'; g.fillText(c.name, 45, 270, x - 90);
-  g.font = '40px monospace'; g.fillText(c.user_id, 45, 340, x - 90);
-  g.font = '30px sans-serif';
-  ['Scan to check your change.', 'Your PIN is needed.', 'Never share your PIN.'].forEach((t, i) => g.fillText(t, 45, 450 + i * 48, x - 90));
-  g.strokeStyle = '#999'; g.lineWidth = 2; g.strokeRect(1, 1, 1009, 636);
+  g.textAlign = 'center'; write('SCAN TO CHECK YOUR CHANGE', x + side / 2, 539, 'bold 18px', '#7b8a90', 360, '2px'); g.textAlign = 'left';
+  g.fillStyle = navy; g.fillRect(0, 548, 1011, 90);
+  write('PIN required. Never share your PIN.', 52, 603, '28px', '#fff', 600);
+  g.fillStyle = accent; g.fillRect(851, 589, 108, 8);
+  g.strokeStyle = '#c3ced2'; g.lineWidth = 2; g.strokeRect(1, 1, 1009, 636);
   return cv.toDataURL('image/png');
 }
 
@@ -288,7 +306,7 @@ async function preview(list) {
   for (const c of list) imgs.push(el('img', { src: await drawCard(c), alt: 'QR card for ' + c.name, className: 'qrcard' }));
   show(el('h1', { textContent: 'Cards' }), el('div', { className: 'actions noprint' },
       button('Print or save as PDF', () => print()),
-      ...(list.length === 1 ? [button('Save e-card picture', () => {
+      ...(list.length === 1 && list[0].type === 'E-card' ? [button('Save e-card picture', () => {
         el('a', { href: imgs[0].src, download: `ChangeWallet-${list[0].user_id}.png` }).click();
       }, 'plain')] : []),
       button('Back', home, 'plain')),
@@ -297,9 +315,11 @@ async function preview(list) {
 
 function cardTools() {
   const [a, id] = field('Customer User ID', { placeholder: 'CWddmmyy-01', autocomplete: 'off' });
-  const one = async fresh => preview([await admin('api_a_card', { p_user_id: id.value, p_new: fresh })]);
+  const type = el('select', {}, ...[['Plastic', 'Plastic card (5 years)'], ['Laminated', 'Laminated card (1 year)'], ['E-card', 'E-card (3 months)']]
+    .map(([value, textContent]) => el('option', { value, textContent })));
+  const one = async fresh => preview([await admin('api_a_card', { p_user_id: id.value, p_type: type.value, p_new: fresh })]);
   return card('Print', button('Print all requested cards', async () => preview(await admin('api_a_cards'))),
-    a, button('Show this card', () => one(false), 'plain'),
+    a, el('label', {}, 'Card type', type), button('Show this card', () => one(false), 'plain'),
     button('Lost card: make a new one', async () => {
       if (confirm('The old card will stop working. Continue?')) await one(true);
     }, 'plain'));
