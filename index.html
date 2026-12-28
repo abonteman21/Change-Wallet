@@ -272,17 +272,37 @@ function changePin() {
 }
 
 function newCustomer() {
-  const [a, name] = field('Full name');
-  const [b, email] = field('Email (optional)', { type: 'email' });
+  const [a, name] = field('Full name', { autocomplete: 'off' });
+  const [b, email] = field('Email (optional)', { type: 'email', autocomplete: 'off' });
+  const [c, idno] = field('National ID number (with permission)', { autocomplete: 'off' });
   const box = el('input', { type: 'checkbox' });
-  const [c, last4] = field('Last 4 digits of ID (with permission)', { maxLength: 4 });
-  narrow(card('New customer', a, b, el('label', {}, box, 'National ID checked'), c,
-    button('Register', async () => {
-      const r = await rpc('api_new_customer', { p_session: session, p_name: name.value,
-        p_email: email.value, p_id_checked: box.checked, p_id_last4: last4.value.trim() });
-      say('Registered: ' + r.user_id);
-      customer({ user_id: r.user_id, name: name.value.trim(), has_pin: false, cents: 0 });
-    }), button('Back', home, 'plain')));
+  const register = async different => {
+    if (!box.checked) throw new Error('Check the national ID card, then tick the box');
+    const r = await rpc('api_new_customer', { p_session: session, p_name: name.value,
+      p_email: email.value, p_id_number: idno.value, p_different: different });
+    if (r.matches) return existing(r, idno.value, () => register(true), form);
+    say('Registered: ' + r.user_id);
+    customer({ user_id: r.user_id, name: name.value.trim(), has_pin: false, cents: 0 });
+  };
+  const form = card('New customer', a, b, c, el('label', {}, box, 'National ID card checked'),
+    button('Register', () => register(false)), button('Back', home, 'plain'));
+  narrow(form);
+}
+
+// Someone like this already has a Change Wallet: link it instead of making a second one
+function existing(r, idNumber, createAnyway, form) {
+  const rows = r.matches.map(m => {
+    const [a, pin] = pinField('Customer enters their PIN');
+    return el('div', { className: 'item' }, el('b', { textContent: `${m.name} · ${m.user_id}` }), a,
+      button('Add to this shop', async () => {
+        const c = await rpc('api_join', { p_session: session, p_user_id: m.user_id, p_pin: pin.value, p_id_number: idNumber });
+        customer(c); say(c.name + ' is now at this shop');
+      }));
+  });
+  narrow(card(r.certain ? 'This customer already has a Change Wallet' : 'Possible match: check first',
+    el('p', { textContent: 'Use the existing account. One person has one User ID for all shops.' }), ...rows,
+    ...(r.certain ? [] : [button('This is a different person', createAnyway, 'plain')]),
+    button('Back', () => narrow(form), 'plain')));
 }
 
 // Amount typed in dollars, kept as whole cents
