@@ -216,6 +216,19 @@ function save(data, name) {
 }
 const fileName = data => 'change-wallet-backup-' + String(data.made).slice(0, 10) + '.json';
 
+// Clears every record so the system starts blank. The database saves a backup copy first.
+function resetCard() {
+  const [a, pass] = field('Admin password', { type: 'password', autocomplete: 'off' });
+  const [b, word] = field('Type RESET to confirm', { autocomplete: 'off' });
+  return card('Reset everything', text('Removes all shops, staff, customers, balances, cards, codes and complaints. Your admin password and saved backups are kept.', 'muted'),
+    a, b, button('Reset everything', async () => {
+      if (!pass.value || word.value.trim() !== 'RESET') throw new Error('Enter your password and type RESET');
+      if (!confirm('Clear all records and start blank?')) return;
+      await admin('api_a_reset', { p_password: pass.value, p_word: 'RESET' });
+      await home(); say('Everything is reset. A backup copy was saved first.');
+    }, 'plain'));
+}
+
 function backups(d) {
   const b = d.backups;
   const get = (id, kind) => async () => {
@@ -252,7 +265,8 @@ function backups(d) {
       el('div', { className: 'row' }, el('b', { textContent: x.at }), el('span', { className: 'pill', textContent: x.kind })),
       text(x.records + ' transactions', 'muted'),
       el('div', { className: 'actions' }, button('Download', get(x.id, null), 'plain'),
-        button('Restore', () => restore(x.id, null), 'plain')))) : [text('No backups yet')])));
+        button('Restore', () => restore(x.id, null), 'plain')))) : [text('No backups yet')])),
+    resetCard());
 }
 
 // Printable record of subscription payments. "Used" codes are the ones that count.
