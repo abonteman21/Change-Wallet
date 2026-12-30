@@ -109,7 +109,7 @@ async function signIn() {
   pin.onkeydown = e => { if (e.key === 'Enter') go.click() };
   if (!KEY) say('Setup needed: config.js is missing');
   show(el('div', { className: 'narrow' }, card('Check your change', a, b, go,
-    el('p', { textContent: 'No PIN, or forgot it? Visit your shop with your ID.' }), el('p', {}, el('a', { href: 'about.html', textContent: 'About Change Wallet' })))));
+    el('p', { textContent: 'No PIN, or forgot it? Visit your shop with your ID.' }), el('p', {}, el('a', { href: 'customer-agreement.docx', download: '', textContent: 'Download customer agreement form' })), el('p', {}, el('a', { href: 'about.html', textContent: 'About Change Wallet' })))));
   // A scanned card opens this page as customer.html?c=CARDCODE
   const code = new URLSearchParams(location.search).get('c');
   if (code) try { id.value = await rpc('api_c_card', { p_code: code }) || ''; if (id.value) pin.focus() } catch (e) { say(e.message) }
