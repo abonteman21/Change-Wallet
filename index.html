@@ -159,7 +159,7 @@ function activate() {
   narrow(card('Activate this device', a, button('Activate', async () => {
     const r = await rpc('api_activate', { p_key: key.value });
     put('cw_device', r.device); put('cw_shop', r.shop); await login();
-  }), button('Change connection', setup, 'plain'), el('p', {}, el('a', { href: 'about.html', textContent: 'About Change Wallet' }))));
+  }), button('Change connection', setup, 'plain'), el('p', {}, el('a', { href: 'shop-agreement.docx', download: '', textContent: 'Download shop agreement form' })), el('p', {}, el('a', { href: 'about.html', textContent: 'About Change Wallet' }))));
 }
 
 // An expired shop sees only this screen until a code is entered
@@ -184,7 +184,7 @@ async function login() {
   narrow(card('Staff sign in', el('label', {}, 'Name', who), b, button('Sign in', async () => {
     const r = await rpc('api_login', { p_device: get('cw_device'), p_staff: who.value, p_pin: pin.value });
     session = r.session; home();
-  }), button('Enter subscription code', renew, 'plain'), button('Use another shop key', activate, 'plain'), el('p', {}, el('a', { href: 'about.html', textContent: 'About Change Wallet' }))));
+  }), button('Enter subscription code', renew, 'plain'), button('Use another shop key', activate, 'plain'), el('p', {}, el('a', { href: 'shop-agreement.docx', download: '', textContent: 'Download shop agreement form' })), el('p', {}, el('a', { href: 'about.html', textContent: 'About Change Wallet' }))));
 }
 
 const pick = c => button(`${c.name} · ${c.user_id} · ${money(c.cents)}`, () => customer(c), 'plain');
