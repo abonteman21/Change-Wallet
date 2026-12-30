@@ -207,7 +207,9 @@ function shops(d) {
   find.oninput = () => rows.forEach((r, i) => r.classList.toggle('hide',
     !d.shops[i].name.toLowerCase().includes(find.value.trim().toLowerCase())));
   return el('div', {}, card(`Shops (${d.shops.length})`, f, el('div', { className: 'list' },
-    ...(rows.length ? rows : [text('No shops yet')]))), el('div', { className: 'narrow' }, add));
+    ...(rows.length ? rows : [text('No shops yet')]))), el('div', { className: 'narrow' }, add, card('Agreement forms', text('Download a form to print and sign.', 'muted'),
+    el('p', {}, el('a', { href: 'shop-agreement.docx', download: '', textContent: 'Shop agreement form' })),
+    el('p', {}, el('a', { href: 'customer-agreement.docx', download: '', textContent: 'Customer agreement form' })))));
 }
 
 function save(data, name) {
